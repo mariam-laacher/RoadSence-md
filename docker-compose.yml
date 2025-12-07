@@ -1,0 +1,181 @@
+version: '3.8'
+
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: roadsense-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - roadsense-network
+
+  postgres:
+    image: postgis/postgis:15-3.3
+    container_name: roadsense-postgres
+    environment:
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - roadsense-network
+
+  ingestion-video:
+    build:
+      context: ./ingestion-video
+      dockerfile: Dockerfile
+    container_name: roadsense-ingestion
+    ports:
+      - "8081:8080"
+    environment:
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+    volumes:
+      - ./ingestion-video/uploads:/app/uploads
+    depends_on:
+      - minio
+      - postgres
+    networks:
+      - roadsense-network
+
+  detection-fissures:
+    build:
+      context: ./detection-fissures
+      dockerfile: Dockerfile
+    container_name: roadsense-detection
+    ports:
+      - "8082:8080"
+    environment:
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+    volumes:
+      - ./detection-fissures/models:/app/models
+    depends_on:
+      - minio
+      - postgres
+    networks:
+      - roadsense-network
+
+  georef:
+    build:
+      context: ./georef
+      dockerfile: Dockerfile
+    container_name: roadsense-georef
+    ports:
+      - "8083:8080"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+      OSRM_HOST: osrm
+      OSRM_PORT: 5000
+    depends_on:
+      - postgres
+    networks:
+      - roadsense-network
+
+  score-gravite:
+    build:
+      context: ./score-gravite
+      dockerfile: Dockerfile
+    container_name: roadsense-score
+    ports:
+      - "8084:8080"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+    depends_on:
+      - postgres
+    networks:
+      - roadsense-network
+
+  priorisation:
+    build:
+      context: ./priorisation
+      dockerfile: Dockerfile
+    container_name: roadsense-priorisation
+    ports:
+      - "8085:8080"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+    depends_on:
+      - postgres
+    networks:
+      - roadsense-network
+
+  export-sig:
+    build:
+      context: ./export-sig
+      dockerfile: Dockerfile
+    container_name: roadsense-export
+    ports:
+      - "8086:8080"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: roadsense
+      POSTGRES_USER: roadsense
+      POSTGRES_PASSWORD: roadsense
+    depends_on:
+      - postgres
+    networks:
+      - roadsense-network
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: roadsense-dashboard
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_INGESTION: http://localhost:8081
+      REACT_APP_API_DETECTION: http://localhost:8082
+      REACT_APP_API_GEOREF: http://localhost:8083
+      REACT_APP_API_SCORE: http://localhost:8084
+      REACT_APP_API_PRIORISATION: http://localhost:8085
+      REACT_APP_API_EXPORT: http://localhost:8086
+    depends_on:
+      - ingestion-video
+      - detection-fissures
+      - georef
+      - score-gravite
+      - priorisation
+      - export-sig
+    networks:
+      - roadsense-network
+
+volumes:
+  minio_data:
+  postgres_data:
+
+networks:
+  roadsense-network:
+    driver: bridge
+

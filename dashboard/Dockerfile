@@ -1,0 +1,31 @@
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+ARG REACT_APP_API_INGESTION=http://localhost:8081
+ARG REACT_APP_API_DETECTION=http://localhost:8082
+ARG REACT_APP_API_GEOREF=http://localhost:8083
+ARG REACT_APP_API_SCORE=http://localhost:8084
+ARG REACT_APP_API_PRIORISATION=http://localhost:8085
+ARG REACT_APP_API_EXPORT=http://localhost:8086
+ENV REACT_APP_API_INGESTION=$REACT_APP_API_INGESTION
+ENV REACT_APP_API_DETECTION=$REACT_APP_API_DETECTION
+ENV REACT_APP_API_GEOREF=$REACT_APP_API_GEOREF
+ENV REACT_APP_API_SCORE=$REACT_APP_API_SCORE
+ENV REACT_APP_API_PRIORISATION=$REACT_APP_API_PRIORISATION
+ENV REACT_APP_API_EXPORT=$REACT_APP_API_EXPORT
+RUN npm run build
+
+FROM nginx:alpine
+
+COPY --from=builder /app/build /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 3000
+
+CMD ["nginx", "-g", "daemon off;"]
+
