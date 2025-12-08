@@ -16,3 +16,4 @@ INSERT INTO road_segments (segment_id, road_name, road_type, geometry) VALUES
 ON CONFLICT (segment_id) DO NOTHING;
 
 
+

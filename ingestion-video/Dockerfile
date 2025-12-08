@@ -27,3 +27,4 @@ EXPOSE 8080
 CMD ["./ingestion-video"]
 
 
+

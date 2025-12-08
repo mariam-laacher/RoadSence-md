@@ -11,12 +11,14 @@ ENV CPLUS_INCLUDE_PATH=/usr/include/gdal
 ENV C_INCLUDE_PATH=/usr/include/gdal
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --upgrade pip
+RUN pip install --no-cache-dir -r requirements.txt --timeout 600 --retries 5
 
 COPY . .
 
 EXPOSE 8080
 
 CMD ["python", "main.py"]
+
 
 
